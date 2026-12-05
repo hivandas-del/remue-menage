@@ -66,13 +66,19 @@
 <main id="bowl" class="screen" hidden>
   <div class="status"></div>
   <div class="big" id="hold">MAINTIENS<br><small>balance le bras,<br>puis lâche</small></div>
-  <p class="tip">Penche le téléphone à gauche ou à droite pour te placer. Tourne le poignet en lâchant pour donner de l'effet.</p>
+  <p class="tip">Penche le téléphone à gauche ou à droite pour viser. Tourne le poignet en lâchant pour donner de l'effet.</p>
 </main>
 
 <main id="sprint" class="screen" hidden>
   <div class="status"></div>
   <div class="big" id="shakeBtn">SECOUE !<br><small>de haut en bas,<br>le plus vite possible</small></div>
   <p class="tip">Sans capteurs, tape le rond le plus vite possible.</p>
+</main>
+
+<main id="swing" class="screen" hidden>
+  <div class="status"></div>
+  <div class="big" id="swingBtn">FRAPPE !<br><small>balance le téléphone<br>quand la balle arrive</small></div>
+  <p class="tip">Tiens bien le téléphone, comme une raquette ou une batte. Sans capteurs, tape le rond au bon moment.</p>
 </main>
 
 <main id="boxe" class="screen" hidden>
@@ -105,6 +111,11 @@ const TILT_MAX = 30;               // bowling : ° d'inclinaison pour aller tout
 const STEP_ACC = 12;               // sprint : secousse comptée au-dessus de 12 m/s²
 const PUNCH_ACC = 15, PUNCH_MAX = 40;   // boxe : coup détecté au-dessus de 15 m/s²
 const DRAW_ACC = 15;               // dégaine : un geste brusque compte comme une touche
+const SWING_ACC = 14, SWING_MAX = 40;   // tennis / home run : coup détecté au-dessus de 14 m/s²
+
+// Écran de manette de chaque jeu (sinon celui qui porte son nom) : golf = même geste que le bowling, tennis et home run = frapper
+const SCREEN = { bowling: 'bowl', golf: 'bowl', tennis: 'swing', homerun: 'swing' };
+const throwing = () => SCREEN[mode] === 'bowl';
 
 const $ = id => document.getElementById(id);
 const salle = new URLSearchParams(location.search).get('salle');
@@ -162,7 +173,7 @@ function onData(d) {
     if (mode === 'menu') {
       $('games').innerHTML = d.games.map(g => `<button data-id="${g.id}">${g.title}<small>${g.tag}</small></button>`).join('');
       show('menu');
-    } else { status(''); show(mode); }
+    } else { status(''); show(SCREEN[mode] || mode); }
     if (mode === 'degaine') resetDraw();
     if (mode === 'coffre') { entry = ''; drawEntry(); }
   }
@@ -186,14 +197,14 @@ $('again').onclick = () => send({ t: 'again' });
 // ---------- Capteurs : une seule écoute, chaque jeu y lit ce qu'il veut ----------
 let lastCharge = 0;
 const swingPower = () => Math.max(0, Math.min(1, (peak - ACC_MIN) / (ACC_MAX - ACC_MIN)));
-let holding = false, peak = 0, samples = [], t0 = 0, lastAim = 0, stepArmed = true, lastStep = 0, lastPunch = 0, blocking = false;
+let holding = false, peak = 0, samples = [], t0 = 0, lastAim = 0, stepArmed = true, lastStep = 0, lastPunch = 0, lastSwing = 0, blocking = false;
 addEventListener('devicemotion', e => {
   const a = e.acceleration, g = e.accelerationIncludingGravity;
   if (a?.x == null && g?.x == null) return;
   gotMotion = true;
   const mag = a?.x != null ? Math.hypot(a.x, a.y, a.z) : Math.abs(Math.hypot(g.x, g.y, g.z) - 9.81);
   const now = performance.now();
-  if (mode === 'bowling' && holding) {
+  if (throwing() && holding) {
     peak = Math.max(peak, mag); samples.push([now, e.rotationRate?.gamma || 0]);
     const p = swingPower();   // la jauge de l'écran et le bouton suivent l'élan
     hold.style.setProperty('--p', p * 100 + '%');
@@ -209,11 +220,16 @@ addEventListener('devicemotion', e => {
     buzz(25);
   }
   if (mode === 'degaine' && mag > DRAW_ACC) drawTap();
+  if (SCREEN[mode] === 'swing' && mag > SWING_ACC && now - lastSwing > 500) {
+    lastSwing = now;
+    send({ t: 'swing', power: Math.min(1, (mag - SWING_ACC) / (SWING_MAX - SWING_ACC)) });
+    buzz(25);
+  }
 });
 
 // ---------- Bowling ----------
 addEventListener('deviceorientation', e => {
-  if (mode !== 'bowling' || !myTurn || holding || e.gamma === null) return;
+  if (!throwing() || !myTurn || holding || e.gamma === null) return;
   const now = performance.now();
   if (now - lastAim < 66) return;
   lastAim = now;
@@ -243,6 +259,9 @@ const release = () => {
 };
 hold.addEventListener('pointerup', release);
 hold.addEventListener('pointercancel', release);
+
+// ---------- Tennis / Home run (repli tactile) ----------
+$('swingBtn').addEventListener('pointerdown', e => { e.preventDefault(); send({ t: 'swing', power: 0.6 }); });
 
 // ---------- Sprint (repli tactile) ----------
 $('shakeBtn').addEventListener('pointerdown', e => { e.preventDefault(); send({ t: 'step' }); });

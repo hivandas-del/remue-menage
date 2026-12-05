@@ -112,7 +112,7 @@
   </div>
   <div id="games"></div>
   <div id="players"></div>
-  <p class="hint">Choisis un jeu sur l'écran (touches 1 à 5) ou depuis un téléphone. Échap pour revenir ici, même en pleine partie.</p>
+  <p class="hint">Choisis un jeu sur l'écran (touches 1 à 8) ou depuis un téléphone. Échap pour revenir ici, même en pleine partie.</p>
 </div>
 
 <script type="module">
@@ -121,9 +121,12 @@ import sprint from './games/sprint.js';
 import boxe from './games/boxe.js';
 import degaine from './games/degaine.js';
 import coffre from './games/coffre.js';
+import tennis from './games/tennis.js';
+import golf from './games/golf.js';
+import homerun from './games/homerun.js';
 import { avatar } from './avatar.js';
 
-const GAMES = [bowling, sprint, boxe, degaine, coffre];
+const GAMES = [bowling, tennis, golf, homerun, boxe, sprint, degaine, coffre];
 const COLORS = ['#ff5a4e', '#3fa7ff', '#ffc93c', '#5fd38d'];
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -218,7 +221,9 @@ function openRoom() {
   const peer = new Peer('remue-menage-' + code);
   peer.on('open', () => {
     $('code').textContent = code;
-    const url = new URL('manette.html?salle=' + code, location.href).href;
+    // En local, le téléphone ne peut pas joindre « localhost » : on l'envoie sur la manette en ligne (la liaison passe par PeerJS).
+    const base = /^(localhost|127\.|\[::1\])/.test(location.hostname) ? 'https://hivandas-del.github.io/remue-menage/' : location.href;
+    const url = new URL('manette.html?salle=' + code, base).href;
     const qr = qrcode(0, 'M'); qr.addData(url); qr.make();
     $('qr').innerHTML = qr.createSvgTag({ scalable: true, margin: 0 });
     $('qr').title = url;
