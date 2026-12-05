@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Manette · Remue-Ménage</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;700&display=swap" rel="stylesheet">
+<style>
+  :root { --ink: #fff6e6; --night: #141127; --gold: #ffc93c; --brick: #b8432e; --me: #ffc93c; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; }
+  body { margin: 0; background: var(--night); color: var(--ink); font-family: Fredoka, system-ui, sans-serif; text-align: center; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; overscroll-behavior: none; }
+  main { min-height: 100%; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 18px; padding: 70px 20px 24px; }
+  [hidden] { display: none !important; }
+  h1 { font-size: 38px; margin: 0; color: var(--gold); text-shadow: 0 3px 0 var(--brick); }
+  input { font: inherit; font-size: 22px; padding: 12px 18px; width: 100%; max-width: 300px; border-radius: 14px; border: 2px solid rgb(255 255 255 / .2); background: rgb(255 255 255 / .06); color: var(--ink); text-align: center; }
+  button { font: inherit; font-size: 22px; font-weight: 700; padding: 14px 36px; border: 0; border-radius: 999px; background: var(--gold); color: var(--night); box-shadow: 0 4px 0 var(--brick); touch-action: manipulation; }
+  button.ghost { background: rgb(255 255 255 / .1); color: var(--ink); box-shadow: none; }
+  .err { color: #ff8a80; min-height: 1.2em; }
+  .tip { font-size: 14px; opacity: .6; max-width: 320px; margin: 0; }
+
+  header { position: fixed; top: 0; left: 0; right: 0; display: flex; align-items: center; gap: 10px; padding: 12px 16px; background: rgb(0 0 0 / .25); z-index: 2; }
+  header .dot { width: 14px; height: 14px; border-radius: 50%; background: var(--me); }
+  #who { font-weight: 700; font-size: 20px; }
+  #toMenu { margin-left: auto; font-size: 15px; padding: 8px 16px; }
+  #status { font-size: 22px; min-height: 1.3em; max-width: 340px; }
+
+  .big { width: min(72vw, 320px); aspect-ratio: 1; border-radius: 50%; display: grid; place-content: center; font-size: 28px; font-weight: 700; line-height: 1.15;
+         background: radial-gradient(circle at 35% 30%, #fff8 0 8%, transparent 9%), var(--me); color: var(--night); touch-action: none; box-shadow: 0 10px 0 rgb(0 0 0 / .35); transition: transform .1s, opacity .2s; }
+  .big small { font-size: 15px; font-weight: 500; }
+  .big.on { transform: scale(.93); box-shadow: 0 4px 0 rgb(0 0 0 / .35); }
+  #bowl .big { opacity: .3; } body.turn #bowl .big { opacity: 1; }
+
+  #games { display: grid; gap: 10px; width: 100%; max-width: 360px; }
+  #games button { display: flex; justify-content: space-between; align-items: center; border-radius: 16px; font-size: 20px; }
+  #games small { font-size: 13px; font-weight: 500; opacity: .7; }
+
+  #draw { position: fixed; inset: 0; padding: 0; justify-content: center; background: #d9822b; touch-action: none; font-size: 40px; font-weight: 700; }
+  #draw.go { background: #2fae5f; }
+
+  #legend { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; width: 100%; max-width: 320px; }
+  #legend div { padding: 12px; border-radius: 14px; background: rgb(255 255 255 / .08); font-size: 30px; font-weight: 700; }
+  #entry { font-size: 40px; font-weight: 700; letter-spacing: 10px; min-height: 52px; }
+  #keys { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; width: 100%; max-width: 300px; }
+  #keys button { padding: 14px 0; font-size: 26px; border-radius: 16px; }
+</style>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+</head>
+<body>
+<main id="setup">
+  <h1>Remue-Ménage</h1>
+  <input id="name" placeholder="Ton prénom" maxlength="12" autocomplete="off">
+  <button id="go">C'est parti</button>
+  <p class="err" id="err"></p>
+</main>
+
+<header hidden><span class="dot"></span><span id="who"></span><button id="toMenu" class="ghost">Menu</button></header>
+
+<main id="menu" class="screen" hidden>
+  <div id="status-menu" style="font-size:20px">Choisis un jeu</div>
+  <div id="games"></div>
+</main>
+
+<main id="bowl" class="screen" hidden>
+  <div class="status"></div>
+  <div class="big" id="hold">MAINTIENS<br><small>balance le bras,<br>puis lâche</small></div>
+  <p class="tip">Penche le téléphone à gauche ou à droite pour te placer. Tourne le poignet en lâchant pour donner de l'effet.</p>
+</main>
+
+<main id="sprint" class="screen" hidden>
+  <div class="status"></div>
+  <div class="big" id="shakeBtn">SECOUE !<br><small>de haut en bas,<br>le plus vite possible</small></div>
+  <p class="tip">Sans capteurs, tape le rond le plus vite possible.</p>
+</main>
+
+<main id="boxe" class="screen" hidden>
+  <div class="status"></div>
+  <div class="big" id="guard">GARDE<br><small>maintiens pour te protéger</small></div>
+  <button id="hitBtn" class="ghost">Frapper (sans capteurs)</button>
+  <p class="tip">Tiens le téléphone fermement et envoie des coups de poing dans le vide.</p>
+</main>
+
+<main id="draw" class="screen" hidden>Attends…</main>
+
+<main id="coffre" class="screen" hidden>
+  <div class="status"></div>
+  <div id="legend"></div>
+  <div id="entry"></div>
+  <div id="keys"></div>
+</main>
+
+<main id="over" class="screen" hidden>
+  <div id="overText" style="font-size:30px;font-weight:700;color:var(--gold)"></div>
+  <button id="again">Rejouer</button>
+  <button id="overMenu" class="ghost">Choisir un autre jeu</button>
+</main>
+
+<script>
+// ---------- Réglages capteurs (à ajuster selon les téléphones) ----------
+const ACC_MIN = 6, ACC_MAX = 30;   // bowling : en dessous de 6 m/s² ce n'est pas un lancer, 30 = lancer max
+const TWIST_MAX = 250;             // bowling : °/s de rotation du poignet pour un effet maximal
+const TILT_MAX = 30;               // bowling : ° d'inclinaison pour aller tout au bord
+const STEP_ACC = 12;               // sprint : secousse comptée au-dessus de 12 m/s²
+const PUNCH_ACC = 15, PUNCH_MAX = 40;   // boxe : coup détecté au-dessus de 15 m/s²
+const DRAW_ACC = 15;               // dégaine : un geste brusque compte comme une touche
+
+const $ = id => document.getElementById(id);
+const salle = new URLSearchParams(location.search).get('salle');
+const key = localStorage.qkey || (localStorage.qkey = Math.random().toString(36).slice(2) + Date.now());
+$('name').value = localStorage.qname || '';
+if (!salle) $('err').textContent = 'Scanne le QR code affiché sur l’écran du jeu.';
+
+let conn, mode = '', myTurn = false, gotMotion = false;
+const send = m => conn?.open && conn.send(m);
+const buzz = p => navigator.vibrate?.(p);
+const status = t => document.querySelectorAll('.status').forEach(el => el.textContent = t);
+
+$('go').onclick = async () => {
+  if (!salle) return;
+  // iPhone : l'accès aux capteurs doit être demandé après un appui
+  try {
+    if (window.DeviceMotionEvent?.requestPermission) await DeviceMotionEvent.requestPermission();
+    if (window.DeviceOrientationEvent?.requestPermission) await DeviceOrientationEvent.requestPermission();
+  } catch { $('err').textContent = 'Autorise les capteurs de mouvement pour jouer.'; return; }
+  localStorage.qname = $('name').value.trim();
+  navigator.wakeLock?.request('screen').catch(() => {});
+  $('setup').hidden = true;
+  connect();
+};
+
+function connect() {
+  $('err').textContent = '';
+  const peer = new Peer();
+  peer.on('open', () => {
+    conn = peer.connect('remue-menage-' + salle, { reliable: true });
+    conn.on('open', () => send({ t: 'hello', key, name: localStorage.qname }));
+    conn.on('data', onData);
+    conn.on('close', lost);
+  });
+  peer.on('error', e => lost(e.type === 'peer-unavailable' ? 'Salle introuvable. Rescanne le QR code.' : null));
+}
+function lost(msg) {
+  document.querySelectorAll('.screen').forEach(s => s.hidden = true);
+  $('setup').hidden = false;
+  $('err').textContent = msg || 'Connexion perdue. Appuie sur « C’est parti » pour revenir.';
+}
+
+function show(id) {
+  document.querySelectorAll('.screen').forEach(s => s.hidden = s.id !== id);
+  document.querySelector('header').hidden = false;
+  $('toMenu').hidden = id === 'menu';
+}
+
+function onData(d) {
+  if (d.t === 'full') return lost('La partie est pleine (4 joueurs max).');
+  if (d.t === 'me') { document.documentElement.style.setProperty('--me', d.color); $('who').textContent = d.name; }
+  if (d.t === 'mode') {
+    mode = d.game; myTurn = false; document.body.classList.remove('turn');
+    if (mode === 'menu') {
+      $('games').innerHTML = d.games.map(g => `<button data-id="${g.id}">${g.title}<small>${g.tag}</small></button>`).join('');
+      show('menu');
+    } else { status(''); show(mode); }
+    if (mode === 'degaine') resetDraw();
+    if (mode === 'coffre') { entry = ''; drawEntry(); }
+  }
+  if (d.t === 'msg') status(d.text);
+  if (d.t === 'buzz') buzz(d.p);
+  if (d.t === 'over') { $('overText').textContent = d.text; show('over'); }
+  if (d.t === 'turn') { myTurn = d.on; document.body.classList.toggle('turn', myTurn); status(d.text); }
+  if (d.t === 'ready') resetDraw();
+  if (d.t === 'go') { goAt = performance.now(); if (!tapped) { $('draw').classList.add('go'); $('draw').textContent = 'TOUCHE !'; } }
+  if (d.t === 'legend') {
+    $('legend').innerHTML = d.items.map(([s, n]) => `<div>${s} = ${n}</div>`).join('');
+    status(`Serrure ${d.lock} : ta partie de la légende`);
+  }
+}
+
+$('games').onclick = e => { const b = e.target.closest('button'); if (b) send({ t: 'pick', id: b.dataset.id }); };
+$('toMenu').onclick = () => send({ t: 'menu' });
+$('overMenu').onclick = () => send({ t: 'menu' });
+$('again').onclick = () => send({ t: 'again' });
+
+// ---------- Capteurs : une seule écoute, chaque jeu y lit ce qu'il veut ----------
+let holding = false, peak = 0, samples = [], t0 = 0, lastAim = 0, stepArmed = true, lastStep = 0, lastPunch = 0, blocking = false;
+addEventListener('devicemotion', e => {
+  const a = e.acceleration, g = e.accelerationIncludingGravity;
+  if (a?.x == null && g?.x == null) return;
+  gotMotion = true;
+  const mag = a?.x != null ? Math.hypot(a.x, a.y, a.z) : Math.abs(Math.hypot(g.x, g.y, g.z) - 9.81);
+  const now = performance.now();
+  if (mode === 'bowling' && holding) { peak = Math.max(peak, mag); samples.push([now, e.rotationRate?.gamma || 0]); }
+  if (mode === 'sprint') {   // une secousse = un pas (avec réarmement pour ne pas compter deux fois)
+    if (stepArmed && mag > STEP_ACC && now - lastStep > 90) { stepArmed = false; lastStep = now; send({ t: 'step' }); }
+    if (mag < STEP_ACC * 0.5) stepArmed = true;
+  }
+  if (mode === 'boxe' && !blocking && mag > PUNCH_ACC && now - lastPunch > 350) {
+    lastPunch = now;
+    send({ t: 'punch', power: Math.min(1, (mag - PUNCH_ACC) / (PUNCH_MAX - PUNCH_ACC)) });
+    buzz(25);
+  }
+  if (mode === 'degaine' && mag > DRAW_ACC) drawTap();
+});
+
+// ---------- Bowling ----------
+addEventListener('deviceorientation', e => {
+  if (mode !== 'bowling' || !myTurn || holding || e.gamma === null) return;
+  const now = performance.now();
+  if (now - lastAim < 66) return;
+  lastAim = now;
+  send({ t: 'aim', x: Math.max(-1, Math.min(1, e.gamma / TILT_MAX)) });
+});
+const hold = $('hold');
+hold.addEventListener('pointerdown', e => {
+  e.preventDefault();
+  if (!myTurn) return;
+  holding = true; peak = 0; samples = []; t0 = performance.now();
+  hold.classList.add('on'); buzz(15);
+});
+const release = () => {
+  if (!holding) return;
+  holding = false; hold.classList.remove('on');
+  const now = performance.now();
+  if (gotMotion && peak < ACC_MIN) return status('Balance ton bras plus fort !');
+  // Sans capteurs (ordi) : la durée d'appui fait la puissance
+  const power = gotMotion ? (peak - ACC_MIN) / (ACC_MAX - ACC_MIN) : (now - t0) / 900;
+  const recent = samples.filter(s => now - s[0] < 200);
+  const twist = recent.length ? recent.reduce((s, x) => s + x[1], 0) / recent.length : 0;
+  send({ t: 'throw', power: Math.max(0, Math.min(1, power)), spin: Math.max(-1, Math.min(1, twist / TWIST_MAX)) });
+  buzz(40);
+};
+hold.addEventListener('pointerup', release);
+hold.addEventListener('pointercancel', release);
+
+// ---------- Sprint (repli tactile) ----------
+$('shakeBtn').addEventListener('pointerdown', e => { e.preventDefault(); send({ t: 'step' }); });
+
+// ---------- Boxe ----------
+const guard = $('guard');
+const setGuard = on => { blocking = on; guard.classList.toggle('on', on); send({ t: 'block', on }); };
+guard.addEventListener('pointerdown', e => { e.preventDefault(); setGuard(true); });
+guard.addEventListener('pointerup', () => setGuard(false));
+guard.addEventListener('pointercancel', () => setGuard(false));
+$('hitBtn').onclick = () => send({ t: 'punch', power: 0.5 });
+
+// ---------- Dégaine : le téléphone mesure lui-même le temps de réaction ----------
+let goAt = 0, tapped = false;
+function resetDraw() { goAt = 0; tapped = false; $('draw').classList.remove('go'); $('draw').textContent = 'Attends…'; }
+function drawTap() {
+  if (tapped) return;
+  tapped = true;
+  send({ t: 'tap', rt: goAt ? performance.now() - goAt : null });
+  $('draw').classList.remove('go');
+  $('draw').textContent = goAt ? Math.round(performance.now() - goAt) + ' ms' : 'Trop tôt !';
+  buzz(goAt ? 40 : 300);
+}
+$('draw').addEventListener('pointerdown', e => { e.preventDefault(); drawTap(); });
+
+// ---------- Coffre : pavé numérique ----------
+let entry = '';
+const drawEntry = () => $('entry').textContent = entry || '·';
+$('keys').innerHTML = [1, 2, 3, 4, 5, 6, 7, 8, 9, '⌫', 0, 'OK'].map(k => `<button class="${typeof k === 'number' ? 'ghost' : ''}">${k}</button>`).join('');
+$('keys').onclick = e => {
+  const k = e.target.closest('button')?.textContent;
+  if (!k) return;
+  if (k === '⌫') entry = entry.slice(0, -1);
+  else if (k === 'OK') { if (entry) send({ t: 'guess', code: entry }); entry = ''; }
+  else if (entry.length < 8) entry += k;
+  drawEntry();
+};
+
+document.addEventListener('contextmenu', e => e.preventDefault());
+</script>
+</body>
+</html>
