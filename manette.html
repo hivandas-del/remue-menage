@@ -47,7 +47,6 @@
   #keys { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; width: 100%; max-width: 300px; }
   #keys button { padding: 14px 0; font-size: 26px; border-radius: 16px; }
 </style>
-<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 </head>
 <body>
 <main id="setup">
@@ -133,6 +132,7 @@ $('go').onclick = async () => {
 
 function connect() {
   $('err').textContent = '';
+  if (!window.Peer) return lost('Chargement en cours… réessaie dans un instant.');
   const peer = new Peer();
   peer.on('open', () => {
     conn = peer.connect('remue-menage-' + salle, { reliable: true });
@@ -283,5 +283,7 @@ $('keys').onclick = e => {
 
 document.addEventListener('contextmenu', e => e.preventDefault());
 </script>
+<!-- chargé en dernier : la manette s'affiche même si unpkg traîne sur le réseau mobile -->
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" onerror="lost('Impossible de charger le jeu (réseau). Recharge la page ou passe en Wi-Fi.')"></script>
 </body>
 </html>
