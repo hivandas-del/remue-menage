@@ -57,6 +57,14 @@ function render() {
 
 export default {
   id: 'degaine', title: 'Dégaine', tag: 'Réflexes', desc: 'Attends le vert, touche ton téléphone. Le plus rapide gagne.',
+  art: `<svg viewBox="0 0 200 120" xmlns="http://www.w3.org/2000/svg">
+    <rect width="100" height="120" fill="#d9822b"/><rect x="100" width="100" height="120" fill="#2fae5f"/>
+    <text x="50" y="68" font-family="Fredoka,sans-serif" font-weight="700" font-size="18" fill="#fff6e6" text-anchor="middle">Attends…</text>
+    <circle cx="150" cy="62" r="30" fill="#fff6e6"/><circle cx="150" cy="62" r="30" fill="none" stroke="#141127" stroke-width="4"/>
+    <rect x="144" y="24" width="12" height="8" rx="2" fill="#141127"/>
+    <path d="M150 62V42M150 62l12 8" stroke="#141127" stroke-width="4" stroke-linecap="round"/>
+    <polygon points="106,24 96,58 108,58 98,96 124,50 111,50 120,24" fill="#ffc93c" stroke="#141127" stroke-width="2" stroke-linejoin="round"/>
+  </svg>`,
   start(c) { ctx = c; round = 0; wins = new Map(); next(); },
   stop() { clearTimeout(timer); state = 'off'; },
   msg(p, d) { if (d.t === 'tap') tap(p, d.rt); },

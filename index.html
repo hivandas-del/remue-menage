@@ -16,24 +16,54 @@
   h1 { font-size: 60px; margin: 0; line-height: 1; color: var(--gold); text-shadow: 0 4px 0 var(--brick); }
   button { font: inherit; font-size: 20px; font-weight: 700; padding: 10px 28px; border: 0; border-radius: 999px; background: var(--gold); color: var(--night); cursor: pointer; box-shadow: 0 4px 0 var(--brick); }
 
-  /* Menu : QR + joueurs à gauche, jeux à droite */
-  #menu { position: fixed; inset: 0; display: grid; grid-template-columns: minmax(260px, 340px) minmax(0, 640px); gap: 48px; place-content: center; align-items: center; padding: 32px;
-          background: radial-gradient(circle at 30% 30%, #2b2160, var(--night) 70%); }
-  .join { text-align: center; }
-  .join p { margin: 12px 0; font-size: 18px; }
-  #qr { display: inline-block; background: #fff; padding: 10px; border-radius: 16px; margin-top: 18px; }
-  #qr svg { display: block; width: 200px; height: 200px; }
-  .code { opacity: .7; font-size: 15px !important; }
-  #players { list-style: none; padding: 0; margin: 0; display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; min-height: 36px; }
-  #players li { padding: 5px 14px; border-radius: 999px; color: var(--night); font-weight: 700; }
-  #games { display: grid; gap: 12px; }
-  .game { display: grid; grid-template-columns: 44px 1fr auto; align-items: center; gap: 16px; text-align: left; padding: 16px 20px; border-radius: 18px; background: rgb(255 255 255 / .06); border: 2px solid transparent; color: var(--ink); box-shadow: none; font-weight: 500; }
-  .game:hover, .game:focus-visible { border-color: var(--gold); background: rgb(255 255 255 / .1); outline: none; }
-  .game .k { font-size: 28px; font-weight: 700; color: var(--gold); text-align: center; }
-  .game b { font-size: 22px; display: block; }
-  .game span { font-size: 15px; opacity: .7; }
-  .game i { font-style: normal; font-size: 13px; padding: 4px 10px; border-radius: 999px; background: rgb(255 201 60 / .15); color: var(--gold); white-space: nowrap; }
-  .hint { font-size: 14px !important; opacity: .55; }
+  /* Menu : titre + QR en haut, cartes des jeux, puis les joueurs connectés en gros */
+  #menu { position: fixed; inset: 0; overflow: auto; display: flex; flex-direction: column; gap: 28px; padding: 28px 40px;
+          background: radial-gradient(circle at 30% 20%, #2b2160, var(--night) 70%); }
+  #menu > :first-child { margin-top: auto; } #menu > :last-child { margin-bottom: auto; }   /* centré, sans couper le haut si ça déborde */
+  .top { display: flex; justify-content: space-between; align-items: center; gap: 24px; }
+  .join { display: flex; align-items: center; gap: 16px; padding: 12px 22px 12px 12px; border-radius: 20px; background: rgb(255 255 255 / .07); }
+  .join b { display: block; font-size: 22px; }
+  .join span { display: block; font-size: 15px; opacity: .7; }
+  #qr { background: #fff; padding: 8px; border-radius: 12px; }
+  #qr svg { display: block; width: 110px; height: 110px; }
+  #games { display: grid; grid-template-columns: repeat(auto-fit, minmax(136px, 1fr)); gap: 16px; }
+  .card { position: relative; padding: 0; border-radius: 22px; overflow: hidden; text-align: left; background: #221b45; color: var(--ink); border: 3px solid transparent;
+          box-shadow: 0 8px 0 rgb(0 0 0 / .3); font-weight: 500; transition: transform .15s, border-color .15s; }
+  .card:hover, .card:focus-visible { border-color: var(--gold); transform: translateY(-4px); outline: none; }
+  .card svg { display: block; width: 100%; aspect-ratio: 5 / 3; }
+  .card .k { position: absolute; top: 10px; left: 10px; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: var(--gold); color: var(--night); font-weight: 700; font-size: 18px; }
+  .card .info { padding: 12px 16px 16px; display: grid; gap: 4px; }
+  .card b { font-size: 24px; }
+  .card i { justify-self: start; font-style: normal; font-size: 13px; padding: 3px 10px; border-radius: 999px; background: rgb(255 201 60 / .15); color: var(--gold); }
+  .card span { font-size: 14px; opacity: .7; line-height: 1.3; }
+  #players { display: flex; gap: 36px; justify-content: center; flex-wrap: wrap; }
+  .pl { display: grid; justify-items: center; gap: 6px; width: 150px; }
+  .pl svg, .pl .slot { width: 124px; height: 124px; filter: drop-shadow(0 6px 0 rgb(0 0 0 / .3)); }
+  .pl b { font-size: 24px; }
+  .pl small { font-size: 14px; padding: 2px 12px; border-radius: 999px; background: #2fae5f; color: #fff; font-weight: 700; }
+  .pl.off svg { opacity: .35; filter: grayscale(1); }
+  .pl.off small { background: #6b6680; }
+  .pl.kb small { background: #3fa7ff; }
+  .pl .slot { border-radius: 50%; border: 4px dashed rgb(255 255 255 / .2); display: grid; place-items: center; font-size: 48px; color: rgb(255 255 255 / .25); filter: none; }
+  .pl.empty b { opacity: .35; font-size: 18px; }
+  .hint { margin: 0; text-align: center; font-size: 14px; opacity: .5; }
+
+  /* En jeu : les joueurs, celui qui joue en avant */
+  #roster { position: fixed; bottom: 12px; right: 16px; display: flex; gap: 14px; z-index: 5; pointer-events: none; }
+  #roster .r { display: grid; justify-items: center; gap: 2px; font-size: 14px; font-weight: 700; opacity: .45; transition: transform .25s, opacity .25s; text-shadow: 0 2px 4px rgb(0 0 0 / .6); }
+  #roster svg { width: 56px; height: 56px; }
+  #roster .r.on { opacity: 1; transform: scale(1.2) translateY(-6px); }
+  #roster .r.on svg { filter: drop-shadow(0 0 10px var(--gold)); }
+  #roster em { font-style: normal; font-size: 11px; padding: 1px 8px; border-radius: 999px; background: var(--gold); color: var(--night); text-shadow: none; visibility: hidden; }
+  #roster .r.on em { visibility: visible; }
+  #roster .r.off svg { filter: grayscale(1); }
+
+  /* Bowling : jauge de force */
+  #gauge { position: fixed; right: 28px; top: 50%; transform: translateY(-50%); display: grid; justify-items: center; gap: 8px; font-weight: 700; text-shadow: 0 2px 4px rgb(0 0 0 / .6); }
+  #gauge .tube { position: relative; width: 38px; height: 300px; border-radius: 20px; background: rgb(20 17 39 / .85); border: 3px solid rgb(255 255 255 / .25); overflow: hidden; }
+  #gauge .fill { position: absolute; left: 0; right: 0; bottom: 0; height: 0; background: linear-gradient(to top, #5fd38d, #ffc93c 70%, #ff5a4e) bottom / 100% 294px no-repeat; }   /* couleurs fixes : rouge = tout en haut */
+  #gauge .sweet { position: absolute; z-index: 1; left: 0; right: 0; bottom: 75%; height: 17%; border-top: 2px solid #fff; border-bottom: 2px solid #fff; background: rgb(255 255 255 / .12); }
+  #gauge small { font-size: 12px; opacity: .7; font-weight: 500; max-width: 110px; text-align: center; }
 
   /* Couche d'affichage des jeux */
   #hud { position: fixed; inset: 0; pointer-events: none; }
@@ -71,18 +101,18 @@
 <div id="hud"></div>
 <div id="banner"></div>
 <div id="foot" hidden>Échap : menu</div>
+<div id="roster" hidden></div>
 <div id="menu">
-  <div class="join">
-    <h1>Remue-<br>Ménage</h1>
-    <div id="qr"></div>
-    <p>Scanne : ton téléphone devient ta manette.</p>
-    <p class="code">Code de la salle : <b id="code">…</b></p>
-    <ul id="players"></ul>
+  <div class="top">
+    <h1>Remue-Ménage</h1>
+    <div class="join">
+      <div id="qr"></div>
+      <div><b>Scanne pour jouer</b><span>Ton téléphone devient ta manette</span><span>Salle <b id="code" style="display:inline;font-size:15px">…</b></span></div>
+    </div>
   </div>
-  <div>
-    <div id="games"></div>
-    <p class="hint">Choisis sur l'écran (touches 1 à 5) ou depuis un téléphone. Échap pour revenir ici, même en pleine partie.</p>
-  </div>
+  <div id="games"></div>
+  <div id="players"></div>
+  <p class="hint">Choisis un jeu sur l'écran (touches 1 à 5) ou depuis un téléphone. Échap pour revenir ici, même en pleine partie.</p>
 </div>
 
 <script type="module">
@@ -91,13 +121,14 @@ import sprint from './games/sprint.js';
 import boxe from './games/boxe.js';
 import degaine from './games/degaine.js';
 import coffre from './games/coffre.js';
+import { avatar } from './avatar.js';
 
 const GAMES = [bowling, sprint, boxe, degaine, coffre];
 const COLORS = ['#ff5a4e', '#3fa7ff', '#ffc93c', '#5fd38d'];
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const players = [];          // { name, color, key, conn }
-let game = null, isOver = false, bannerTimer = 0;
+let game = null, isOver = false, bannerTimer = 0, active = [];
 
 // ---------- Ce que chaque jeu reçoit ----------
 const c2d = $('c2d'), g2d = c2d.getContext('2d');
@@ -121,6 +152,9 @@ const ctx = {
     b.textContent = text; b.classList.add('show');
     clearTimeout(bannerTimer); bannerTimer = setTimeout(() => b.classList.remove('show'), ms);
   },
+  avatar: p => avatar(p.color, players.indexOf(p)),
+  // Qui joue en ce moment (mis en avant dans le bandeau). Par défaut : tout le monde.
+  active(list) { active = list; drawPlayers(); },
   over(text) {
     isOver = true;
     ctx.banner(text, 3500);
@@ -130,8 +164,24 @@ const ctx = {
 };
 
 // ---------- Menu ----------
-$('games').innerHTML = GAMES.map((g, i) => `<button class="game" data-i="${i}"><span class="k">${i + 1}</span><div><b>${g.title}</b><span>${g.desc}</span></div><i>${g.tag}</i></button>`).join('');
-$('games').onclick = e => { const b = e.target.closest('.game'); if (b) play(GAMES[b.dataset.i].id); };
+$('games').innerHTML = GAMES.map((g, i) => `<button class="card" data-i="${i}">${g.art}<span class="k">${i + 1}</span>
+  <div class="info"><b>${g.title}</b><i>${g.tag}</i><span>${g.desc}</span></div></button>`).join('');
+$('games').onclick = e => { const b = e.target.closest('.card'); if (b) play(GAMES[b.dataset.i].id); };
+
+// Joueurs : en gros dans le menu (avec les places libres), en bandeau pendant les jeux
+const online = p => p.conn?.open;
+function drawPlayers() {
+  const state = p => !p.key ? ['kb', 'clavier'] : online(p) ? ['', 'connecté'] : ['off', 'déconnecté'];
+  $('players').innerHTML = [0, 1, 2, 3].map(i => {
+    const p = players[i];
+    if (!p) return `<div class="pl empty"><div class="slot">+</div><b>Place libre</b></div>`;
+    const [cls, label] = state(p);
+    return `<div class="pl ${cls}">${avatar(p.color, i)}<b>${esc(p.name)}</b><small>${label}</small></div>`;
+  }).join('');
+  $('roster').innerHTML = players.map((p, i) =>
+    `<div class="r${active.includes(p) ? ' on' : ''}${p.key && !online(p) ? ' off' : ''}">${avatar(p.color, i)}${esc(p.name)}<em>joue</em></div>`).join('');
+}
+drawPlayers();
 
 function play(id) {
   const next = GAMES.find(g => g.id === id);
@@ -140,6 +190,7 @@ function play(id) {
   if (!players.length) addPlayer({ name: 'Joueur 1' });
   c2d.hidden = true; ctx.hud.innerHTML = ''; isOver = false;
   $('menu').hidden = true; $('foot').hidden = false; $('foot').textContent = 'Échap : menu';
+  $('roster').hidden = false; active = [...players]; drawPlayers();
   game = next;
   ctx.all({ t: 'mode', game: id });
   game.start(ctx);
@@ -147,7 +198,8 @@ function play(id) {
 function toMenu() {
   game?.stop(); game = null;
   c2d.hidden = true; ctx.hud.innerHTML = '';
-  $('menu').hidden = false; $('foot').hidden = true;
+  $('menu').hidden = false; $('foot').hidden = true; $('roster').hidden = true;
+  drawPlayers();
   ctx.all(menuMsg());
 }
 const menuMsg = () => ({ t: 'mode', game: 'menu', games: GAMES.map(g => ({ id: g.id, title: g.title, tag: g.tag })) });
@@ -157,7 +209,8 @@ function addPlayer({ name, key = null, conn = null }) {
   if (players.length >= 4) return null;
   const p = { name: (name || `Joueur ${players.length + 1}`).slice(0, 12), color: COLORS[players.length], key, conn };
   players.push(p);
-  $('players').innerHTML = players.map(p => `<li style="background:${p.color}">${esc(p.name)}</li>`).join('');
+  if (game) active.push(p);
+  drawPlayers();
   return p;
 }
 function openRoom() {
@@ -172,6 +225,7 @@ function openRoom() {
   });
   peer.on('error', e => { if (e.type === 'unavailable-id') { peer.destroy(); openRoom(); } else console.warn(e); });
   peer.on('connection', conn => {
+    conn.on('close', drawPlayers);   // téléphone parti : son avatar passe en gris
     conn.on('data', d => {
       if (d.t === 'hello') {
         // Même téléphone qui revient (écran éteint, rechargement) : on lui rend sa place
@@ -181,8 +235,8 @@ function openRoom() {
         if (p && !p.conn) Object.assign(p, { conn, key: d.key, name: (d.name || p.name).slice(0, 12) });
         if (!p) p = addPlayer({ name: d.name, key: d.key, conn });
         if (!p) return conn.send({ t: 'full' });
-        $('players').innerHTML = players.map(p => `<li style="background:${p.color}">${esc(p.name)}</li>`).join('');
-        conn.send({ t: 'me', name: p.name, color: p.color });
+        drawPlayers();
+        conn.send({ t: 'me', name: p.name, color: p.color, avatar: ctx.avatar(p) });
         conn.send(game ? { t: 'mode', game: game.id } : menuMsg());
         game?.join?.(p);
         if (isOver) conn.send({ t: 'over', text: 'Partie terminée' });
@@ -198,7 +252,6 @@ function openRoom() {
   });
 }
 openRoom();
-ctx.all(menuMsg());
 
 // ---------- Clavier ----------
 addEventListener('keydown', e => {

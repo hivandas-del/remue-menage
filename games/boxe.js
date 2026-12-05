@@ -72,6 +72,18 @@ function draw() {
 
 export default {
   id: 'boxe', title: 'Boxe', tag: 'Chacun pour soi', desc: 'Frappe dans le vide avec ton téléphone, garde en maintenant.',
+  art: `<svg viewBox="0 0 200 120" xmlns="http://www.w3.org/2000/svg">
+    <rect width="200" height="120" fill="#20183f"/>
+    <rect x="8" y="84" width="184" height="36" fill="#3a6fb0"/>
+    <path d="M8 46H192M8 60H192M8 74H192" stroke="#ff5a4e" stroke-width="3"/>
+    <rect x="46" y="44" width="30" height="42" rx="12" fill="#ff5a4e"/><circle cx="61" cy="34" r="13" fill="#ff5a4e"/>
+    <circle cx="57" cy="32" r="2.5" fill="#fff"/><circle cx="66" cy="32" r="2.5" fill="#fff"/>
+    <circle cx="104" cy="52" r="9" fill="#d62f2f"/><path d="M76 54H96" stroke="#ff5a4e" stroke-width="7" stroke-linecap="round"/>
+    <rect x="128" y="44" width="30" height="42" rx="12" fill="#3fa7ff"/><circle cx="143" cy="34" r="13" fill="#3fa7ff"/>
+    <circle cx="138" cy="32" r="2.5" fill="#fff"/><circle cx="147" cy="32" r="2.5" fill="#fff"/>
+    <circle cx="130" cy="40" r="8" fill="#d62f2f"/><circle cx="156" cy="40" r="8" fill="#d62f2f"/>
+    <polygon points="116,30 120,40 130,38 122,46 128,56 117,50 110,58 110,47 100,44 110,40" fill="#ffc93c"/>
+  </svg>`,
   start(c) {
     ctx = c; g = c.canvas();
     fighters = ctx.players.map(fighter);

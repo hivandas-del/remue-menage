@@ -61,6 +61,16 @@ function draw() {
 
 export default {
   id: 'sprint', title: 'Sprint', tag: 'Tous ensemble', desc: 'Secoue ton téléphone le plus vite possible : 100 m.',
+  art: `<svg viewBox="0 0 200 120" xmlns="http://www.w3.org/2000/svg">
+    <rect width="200" height="120" fill="#1d6b46"/>
+    <rect y="34" width="200" height="66" fill="#c0503a"/>
+    <path d="M0 34H200M0 56H200M0 78H200M0 100H200" stroke="#fff" stroke-width="1.5" opacity=".8"/>
+    ${Array.from({ length: 12 }, (_, i) => `<rect x="${170 + (i % 2) * 6}" y="${34 + Math.floor(i / 2) * 11}" width="6" height="11" fill="${(i + Math.floor(i / 2)) % 2 ? '#111' : '#fff'}"/>`).join('')}
+    ${[[120, 46, '#ff5a4e'], [92, 68, '#3fa7ff'], [60, 90, '#ffc93c']].map(([x, y, c]) => `
+      <path d="M${x - 26} ${y - 6}h14M${x - 30} ${y}h16M${x - 26} ${y + 6}h14" stroke="#fff" stroke-width="2" stroke-linecap="round" opacity=".6"/>
+      <path d="M${x} ${y}l-6 10M${x} ${y}l7 9" stroke="#2a1a12" stroke-width="3" stroke-linecap="round"/>
+      <circle cx="${x}" cy="${y - 4}" r="8" fill="${c}"/><circle cx="${x + 3}" cy="${y - 6}" r="2" fill="#fff"/>`).join('')}
+  </svg>`,
   start(c) {
     ctx = c; g = c.canvas();
     runs = new Map(ctx.players.map(p => [p, fresh()]));

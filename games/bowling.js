@@ -6,6 +6,8 @@ const SPEED_MIN = 5, SPEED_MAX = 10;   // m/s de la boule, puissance 0 → 1
 const HOOK = 0.9;                       // déviation due à l'effet (m/s²)
 const HOOK_START = 7;                   // l'effet mord après 7 m (huile avant)
 const AIM_RANGE = 0.42;                 // décalage max de la boule au lancer (m)
+const SWEET = [0.75, 0.92];             // zone de force idéale ; au-dessus, la boule part de travers
+const OSC_PERIOD = 1.4;                 // s : aller-retour de la jauge quand on vise au clavier / sans capteurs
 
 // ---------- Dimensions réelles d'une piste ----------
 const L = 18.29, HALF = 0.53, RB = 0.109, RP = 0.06, GAP = 0.3048;
@@ -108,7 +110,15 @@ function build() {
 }
 
 // ---------- État ----------
-let ctx, cur = 0, phase = 'off', aimX = 0, rollTime = 0, timer = 0, spaceAt = 0;
+let ctx, cur = 0, phase = 'off', aimX = 0, rollTime = 0, timer = 0;
+// Jauge de force. Au téléphone avec capteurs : elle suit l'élan du bras.
+// Au clavier ou sans capteurs : elle monte et descend, on lâche au bon moment.
+const charge = { on: false, motion: false, at: 0, p: 0, shown: 0, last: null, note: '' };
+const osc = () => (1 - Math.cos(2 * Math.PI * (performance.now() - charge.at) / 1000 / OSC_PERIOD)) / 2;
+function startCharge(motion) {
+  if (phase !== 'aim' || charge.on) return;
+  Object.assign(charge, { on: true, motion, at: performance.now(), p: 0, last: null, note: '' });
+}
 const players = () => ctx.players;
 
 function resetBall() {
@@ -176,8 +186,15 @@ function step(dt) {
 // ---------- Déroulé ----------
 function throwBall(power, spin) {
   if (phase !== 'aim') return;
-  ball.vz = SPEED_MIN + Math.max(0, Math.min(1, power)) * (SPEED_MAX - SPEED_MIN);
-  ball.spin = Math.max(-1, Math.min(1, spin || 0));
+  if (power == null) power = charge.on && !charge.motion ? osc() : charge.p;   // sans capteurs : la jauge décide
+  power = Math.max(0, Math.min(1, power));
+  spin = spin || 0;
+  charge.on = false; charge.last = power;
+  if (power > SWEET[1]) { spin += (Math.random() < 0.5 ? -1 : 1) * (0.4 + Math.random() * 0.4); charge.note = 'Trop fort, ça dévie !'; }
+  else if (power >= SWEET[0]) charge.note = 'Force parfaite !';
+  else charge.note = power < 0.35 ? 'Tout doux…' : 'Bien';
+  ball.vz = SPEED_MIN + power * (SPEED_MAX - SPEED_MIN);
+  ball.spin = Math.max(-1, Math.min(1, spin));
   phase = 'rolling'; rollTime = 0;
   notify();
 }
@@ -205,7 +222,7 @@ function advance(prevFrame) {
     let found = false;
     for (let k = 1; k <= players().length; k++) {
       const c = (cur + k) % players().length;
-      if (nextRoll(players()[c].bowl)) { cur = c; found = true; break; }
+      if (nextRoll(players()[c].bowl)) { if (c !== cur) { ctx.banner(`À ${players()[c].name} !`); Object.assign(charge, { last: null, note: '' }); } cur = c; found = true; break; }
     }
     if (!found) {
       phase = 'over';
@@ -221,6 +238,7 @@ function advance(prevFrame) {
 }
 
 function notify() {
+  ctx.active(phase === 'over' ? [] : [players()[cur]]);
   players().forEach((p, i) => ctx.send(p, { t: 'turn', on: i === cur && phase === 'aim', text: i === cur ? (phase === 'aim' ? 'À toi ! Vise puis lance.' : 'Ça roule…') : `Au tour de ${players()[cur].name}` }));
 }
 
@@ -235,12 +253,24 @@ function drawBoard() {
     const total = frames.filter(f => f.total !== null).at(-1)?.total ?? 0;
     return `<div class="row${i === cur && phase !== 'over' ? ' cur' : ''}"><div class="name"><span class="dot" style="background:${p.color}"></span>${esc(p.name)}</div>${cells}<div class="sum">${total}</div></div>`;
   }).join('');
-  const turn = phase === 'over' ? '' : `À ${esc(players()[cur].name)} de jouer · ← → viser, maintenir Espace`;
-  ctx.hud.innerHTML = `<div id="board">${rows}</div><div class="foot-info">${turn}</div>`;
+  const lo = SWEET[0] * 100, hi = SWEET[1] * 100;
+  ctx.hud.innerHTML = `<div id="board">${rows}</div>
+    <div id="gauge">FORCE<div class="tube"><div class="sweet" style="bottom:${lo}%;height:${hi - lo}%"></div><div class="fill" id="gauge-fill"></div></div>
+    <span id="gauge-note"></span><small>Téléphone : balance le bras<br>Clavier : ← → puis Espace</small></div>`;
 }
 
 export default {
   id: 'bowling', title: 'Bowling', tag: 'Tour par tour', desc: 'Balance le bras, lâche, regarde les quilles voler.',
+  art: `<svg viewBox="0 0 200 120" xmlns="http://www.w3.org/2000/svg">
+    <rect width="200" height="120" fill="#1d1838"/>
+    <rect x="62" y="6" width="76" height="16" rx="3" fill="#2b2160"/><text x="100" y="18" font-family="Fredoka,sans-serif" font-weight="700" font-size="10" fill="#ffc93c" text-anchor="middle">STRIKE CLUB</text>
+    <polygon points="76,26 124,26 178,120 22,120" fill="#e0a868"/>
+    <polygon points="76,26 70,26 14,120 22,120" fill="#2b2440"/><polygon points="124,26 130,26 186,120 178,120" fill="#2b2440"/>
+    ${[[100, 44], [94, 40], [106, 40], [88, 36], [100, 36], [112, 36], [82, 32], [94, 32], [106, 32], [118, 32]]
+      .map(([x, y]) => `<rect x="${x - 3}" y="${y - 11}" width="6" height="12" rx="3" fill="#fbf7ef"/><rect x="${x - 2}" y="${y - 8}" width="4" height="1.6" fill="#d1342a"/>`).join('')}
+    <path d="M100 100 Q96 70 100 50" fill="none" stroke="#fff" stroke-width="1.5" stroke-dasharray="3 4" opacity=".6"/>
+    <circle cx="100" cy="102" r="15" fill="#ff5a4e"/><circle cx="96" cy="97" r="2" fill="#141127"/><circle cx="103" cy="96" r="2" fill="#141127"/><circle cx="100" cy="102" r="2" fill="#141127"/>
+  </svg>`,
   start(c) {
     ctx = c;
     if (!renderer) build();
@@ -248,6 +278,7 @@ export default {
     players().forEach(p => p.bowl = []);
     cur = 0; aimX = 0;
     resetPins(); resetBall(); phase = 'aim';
+    Object.assign(charge, { on: false, last: null, note: '', shown: 0 });
     drawBoard(); notify();
   },
   stop() { renderer.domElement.hidden = true; clearTimeout(timer); phase = 'off'; },
@@ -255,18 +286,25 @@ export default {
   msg(p, d) {
     if (players()[cur] !== p) return;
     if (d.t === 'aim' && phase === 'aim') aimX = Math.max(-1, Math.min(1, d.x));
+    if (d.t === 'charge') { if (!charge.on) startCharge(!!d.motion); if (d.p != null) charge.p = Math.max(charge.p, d.p); }
+    if (d.t === 'cancel') charge.on = false;
     if (d.t === 'throw') throwBall(d.power, d.spin);
   },
   key(e, down) {
-    if (!down && e.code === 'Space' && spaceAt) { throwBall((performance.now() - spaceAt) / 900, 0); spaceAt = 0; }
+    if (!down && e.code === 'Space' && charge.on && !charge.motion) throwBall(null, 0);
     if (!down) return;
     if (e.key === 'ArrowLeft') aimX = Math.max(-1, aimX - 0.1);
     if (e.key === 'ArrowRight') aimX = Math.min(1, aimX + 0.1);
-    if (e.code === 'Space' && !e.repeat && phase === 'aim') spaceAt = performance.now();
+    if (e.code === 'Space' && !e.repeat) startCharge(false);
   },
   frame(dt) {
     for (let i = 0; i < 8; i++) step(dt / 8);   // sous-pas : la boule ne traverse pas les quilles
     if (phase === 'aim') ball.x += (aimX * AIM_RANGE - ball.x) * Math.min(1, dt * 10);
+    // Jauge : niveau en cours, ou force du dernier lancer
+    const level = charge.on ? (charge.motion ? charge.p : osc()) : charge.last ?? 0;
+    charge.shown += (level - charge.shown) * Math.min(1, dt * (charge.motion ? 12 : 40));
+    const fill = document.getElementById('gauge-fill');
+    if (fill) { fill.style.height = charge.shown * 100 + '%'; document.getElementById('gauge-note').textContent = charge.on ? '' : charge.note; }
     ballMesh.position.set(ball.x, ball.y, ball.z);
     ballMesh.rotation.x += ball.vz * dt / RB;
     ballMesh.visible = ball.y > -0.5;

@@ -30,7 +30,9 @@
          background: radial-gradient(circle at 35% 30%, #fff8 0 8%, transparent 9%), var(--me); color: var(--night); touch-action: none; box-shadow: 0 10px 0 rgb(0 0 0 / .35); transition: transform .1s, opacity .2s; }
   .big small { font-size: 15px; font-weight: 500; }
   .big.on { transform: scale(.93); box-shadow: 0 4px 0 rgb(0 0 0 / .35); }
-  #bowl .big { opacity: .3; } body.turn #bowl .big { opacity: 1; }
+  #bowl .big { opacity: .3; background: linear-gradient(to top, rgb(255 255 255 / .55) var(--p, 0%), transparent var(--p, 0%)), radial-gradient(circle at 35% 30%, #fff8 0 8%, transparent 9%), var(--me); }
+  body.turn #bowl .big { opacity: 1; }
+  #face { width: 40px; height: 40px; } #face svg { width: 100%; height: 100%; display: block; }
 
   #games { display: grid; gap: 10px; width: 100%; max-width: 360px; }
   #games button { display: flex; justify-content: space-between; align-items: center; border-radius: 16px; font-size: 20px; }
@@ -55,7 +57,7 @@
   <p class="err" id="err"></p>
 </main>
 
-<header hidden><span class="dot"></span><span id="who"></span><button id="toMenu" class="ghost">Menu</button></header>
+<header hidden><span id="face"></span><span id="who"></span><button id="toMenu" class="ghost">Menu</button></header>
 
 <main id="menu" class="screen" hidden>
   <div id="status-menu" style="font-size:20px">Choisis un jeu</div>
@@ -154,7 +156,7 @@ function show(id) {
 
 function onData(d) {
   if (d.t === 'full') return lost('La partie est pleine (4 joueurs max).');
-  if (d.t === 'me') { document.documentElement.style.setProperty('--me', d.color); $('who').textContent = d.name; }
+  if (d.t === 'me') { document.documentElement.style.setProperty('--me', d.color); $('who').textContent = d.name; $('face').innerHTML = d.avatar || ''; }
   if (d.t === 'mode') {
     mode = d.game; myTurn = false; document.body.classList.remove('turn');
     if (mode === 'menu') {
@@ -182,6 +184,8 @@ $('overMenu').onclick = () => send({ t: 'menu' });
 $('again').onclick = () => send({ t: 'again' });
 
 // ---------- Capteurs : une seule écoute, chaque jeu y lit ce qu'il veut ----------
+let lastCharge = 0;
+const swingPower = () => Math.max(0, Math.min(1, (peak - ACC_MIN) / (ACC_MAX - ACC_MIN)));
 let holding = false, peak = 0, samples = [], t0 = 0, lastAim = 0, stepArmed = true, lastStep = 0, lastPunch = 0, blocking = false;
 addEventListener('devicemotion', e => {
   const a = e.acceleration, g = e.accelerationIncludingGravity;
@@ -189,7 +193,12 @@ addEventListener('devicemotion', e => {
   gotMotion = true;
   const mag = a?.x != null ? Math.hypot(a.x, a.y, a.z) : Math.abs(Math.hypot(g.x, g.y, g.z) - 9.81);
   const now = performance.now();
-  if (mode === 'bowling' && holding) { peak = Math.max(peak, mag); samples.push([now, e.rotationRate?.gamma || 0]); }
+  if (mode === 'bowling' && holding) {
+    peak = Math.max(peak, mag); samples.push([now, e.rotationRate?.gamma || 0]);
+    const p = swingPower();   // la jauge de l'écran et le bouton suivent l'élan
+    hold.style.setProperty('--p', p * 100 + '%');
+    if (now - lastCharge > 60) { lastCharge = now; send({ t: 'charge', motion: true, p }); }
+  }
   if (mode === 'sprint') {   // une secousse = un pas (avec réarmement pour ne pas compter deux fois)
     if (stepArmed && mag > STEP_ACC && now - lastStep > 90) { stepArmed = false; lastStep = now; send({ t: 'step' }); }
     if (mag < STEP_ACC * 0.5) stepArmed = true;
@@ -215,18 +224,21 @@ hold.addEventListener('pointerdown', e => {
   e.preventDefault();
   if (!myTurn) return;
   holding = true; peak = 0; samples = []; t0 = performance.now();
+  hold.style.setProperty('--p', '0%');
   hold.classList.add('on'); buzz(15);
+  send({ t: 'charge', motion: gotMotion });
+  if (!gotMotion) status('Regarde la jauge sur l’écran et lâche au bon moment !');
 });
 const release = () => {
   if (!holding) return;
   holding = false; hold.classList.remove('on');
   const now = performance.now();
-  if (gotMotion && peak < ACC_MIN) return status('Balance ton bras plus fort !');
-  // Sans capteurs (ordi) : la durée d'appui fait la puissance
-  const power = gotMotion ? (peak - ACC_MIN) / (ACC_MAX - ACC_MIN) : (now - t0) / 900;
+  if (gotMotion && peak < ACC_MIN) { send({ t: 'cancel' }); return status('Balance ton bras plus fort !'); }
+  // Sans capteurs : power null, c'est la jauge de l'écran qui décide au moment où on lâche
+  const power = gotMotion ? swingPower() : null;
   const recent = samples.filter(s => now - s[0] < 200);
   const twist = recent.length ? recent.reduce((s, x) => s + x[1], 0) / recent.length : 0;
-  send({ t: 'throw', power: Math.max(0, Math.min(1, power)), spin: Math.max(-1, Math.min(1, twist / TWIST_MAX)) });
+  send({ t: 'throw', power, spin: Math.max(-1, Math.min(1, twist / TWIST_MAX)) });
   buzz(40);
 };
 hold.addEventListener('pointerup', release);

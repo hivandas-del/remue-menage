@@ -75,6 +75,17 @@ function tick() {
 
 export default {
   id: 'coffre', title: 'Le Coffre', tag: 'En équipe', desc: 'Chacun a un bout de la légende : parlez-vous pour ouvrir 3 serrures.',
+  art: `<svg viewBox="0 0 200 120" xmlns="http://www.w3.org/2000/svg">
+    <rect width="200" height="120" fill="#2b2160"/>
+    <rect x="50" y="12" width="100" height="96" rx="10" fill="#6b6f80"/><rect x="58" y="20" width="84" height="80" rx="6" fill="#8a8fa3"/>
+    <circle cx="100" cy="62" r="22" fill="#4a4e5e"/><circle cx="100" cy="62" r="14" fill="#c9ccd8"/>
+    ${Array.from({ length: 12 }, (_, i) => { const a = i * Math.PI / 6; return `<path d="M${100 + 18 * Math.cos(a)} ${62 + 18 * Math.sin(a)}L${100 + 21 * Math.cos(a)} ${62 + 21 * Math.sin(a)}" stroke="#fff" stroke-width="1.5"/>`; }).join('')}
+    <path d="M100 62L100 50" stroke="#141127" stroke-width="3" stroke-linecap="round"/>
+    <rect x="132" y="54" width="6" height="16" rx="3" fill="#4a4e5e"/>
+    <text x="100" y="36" font-size="13" fill="#ffc93c" text-anchor="middle">● ▲ ■ ◆</text>
+    <rect x="10" y="40" width="30" height="40" rx="5" fill="#141127"/><text x="25" y="58" font-size="9" fill="#fff6e6" text-anchor="middle">▲=3</text><text x="25" y="71" font-size="9" fill="#fff6e6" text-anchor="middle">●=7</text>
+    <rect x="160" y="40" width="30" height="40" rx="5" fill="#141127"/><text x="175" y="58" font-size="9" fill="#fff6e6" text-anchor="middle">■=1</text><text x="175" y="71" font-size="9" fill="#fff6e6" text-anchor="middle">◆=9</text>
+  </svg>`,
   start(c) { ctx = c; lock = 0; left = TIME; state = 'play'; newLock(); },
   stop() { state = 'off'; },
   join() { if (state === 'play') deal(); },
